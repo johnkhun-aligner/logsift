@@ -46,7 +46,9 @@ class _Pipeline:
     """Reads files, applies the query and the time window."""
 
     def __init__(self, args: argparse.Namespace, query: str | None) -> None:
-        self.reader = Reader(list(args.files), args.format)
+        follow = getattr(args, "follow", False)
+        self.reader = Reader(list(args.files), args.format, follow=follow, poll=getattr(args, "poll", 0.5))
+        self.reader.check_follow()
         self.predicate = compile_query(query)
         self.invert = getattr(args, "invert", False)
         self.time_field = args.time_field
@@ -80,6 +82,8 @@ class _Pipeline:
 
 
 def cmd_filter(args: argparse.Namespace) -> int:
+    if args.follow and args.count:
+        raise ValueError("--count cannot be combined with --follow")
     pipeline = _Pipeline(args, args.query)
     fields = _split_list(args.fields)
     mode = args.output
@@ -87,13 +91,22 @@ def cmd_filter(args: argparse.Namespace) -> int:
         mode = "logfmt"
     matched = 0
     out = sys.stdout
-    for record in pipeline:
-        matched += 1
-        if not args.count:
-            prefix = f"{record.source}:{record.lineno}: " if args.with_location else ""
-            out.write(prefix + format_record(record, mode, fields) + "\n")
-        if args.limit and matched >= args.limit:
-            break
+    try:
+        for record in pipeline:
+            matched += 1
+            if not args.count:
+                prefix = f"{record.source}:{record.lineno}: " if args.with_location else ""
+                out.write(prefix + format_record(record, mode, fields) + "\n")
+                if args.follow:
+                    out.flush()
+            if args.limit and matched >= args.limit:
+                break
+    except KeyboardInterrupt:
+        if not args.follow:
+            raise
+        # Ctrl-C is how a follow ends; it is not an error.
+        pipeline.finish()
+        return 0 if matched else 1
     if args.count:
         out.write(f"{matched}\n")
     pipeline.finish()
@@ -228,6 +241,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("-c", "--count", action="store_true", help="print only the number of matches")
     p.add_argument("-v", "--invert", action="store_true", help="print records that do NOT match")
     p.add_argument("-l", "--with-location", action="store_true", help="prefix each line with file:line")
+    p.add_argument("-f", "--follow", action="store_true", help="keep watching the file for new lines (Ctrl-C to stop)")
+    p.add_argument("--poll", type=float, default=0.5, metavar="SECONDS", help="how often --follow checks the file (default: 0.5)")
     p.set_defaults(func=cmd_filter)
 
     p = sub.add_parser("stats", help="group records and compute counts, averages and percentiles", aliases=["s"])

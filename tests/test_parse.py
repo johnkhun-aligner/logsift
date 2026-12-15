@@ -2,7 +2,7 @@ import gzip
 
 import pytest
 
-from logsift.parse import Reader, parse_line, parse_logfmt
+from logsift.parse import Reader, follow_lines, parse_line, parse_logfmt
 
 
 def test_json_line():
@@ -55,6 +55,50 @@ def test_strict_formats_return_none_for_other_lines():
 def test_unknown_format():
     with pytest.raises(ValueError):
         parse_line("x", "yaml")
+
+
+def test_follow_lines_waits_for_new_lines_partial_lines_and_truncation(tmp_path):
+    path = tmp_path / "live.log"
+    path.write_bytes(b"one\ntw")
+
+    def append(data):
+        with path.open("ab") as fh:
+            fh.write(data)
+
+    script = [
+        lambda: append(b"o\nthr"),  # finish line 2, start line 3
+        lambda: append("ee é\n".encode()),
+        lambda: path.write_bytes(b"new\n"),  # rotated: shorter file
+    ]
+    sleeps = []
+
+    def fake_sleep(seconds):
+        sleeps.append(seconds)
+        if script:
+            script.pop(0)()
+
+    lines = list(follow_lines(str(path), poll=0.1, sleep=fake_sleep, should_stop=lambda: not script and len(sleeps) >= 4))
+    assert lines == ["one\n", "two\n", "three é\n", "new\n"]
+    assert set(sleeps) == {0.1}
+
+
+def test_follow_lines_waits_for_a_missing_file(tmp_path):
+    path = tmp_path / "later.log"
+    calls = []
+
+    def fake_sleep(_seconds):
+        calls.append(1)
+        if len(calls) == 2:
+            path.write_bytes(b"hello\n")
+
+    lines = list(follow_lines(str(path), sleep=fake_sleep, should_stop=lambda: len(calls) >= 3))
+    assert lines == ["hello\n"]
+
+
+@pytest.mark.parametrize("paths", [[], ["-"], ["a.log", "b.log"], ["a.log.gz"]])
+def test_follow_rejects_unsupported_inputs(paths):
+    with pytest.raises(ValueError):
+        Reader(paths, follow=True).check_follow()
 
 
 def test_reader_handles_gzip_blank_lines_and_counts_bad_lines(tmp_path):

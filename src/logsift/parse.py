@@ -13,13 +13,16 @@ library that prints plain text) still work.
 
 from __future__ import annotations
 
+import codecs
 import gzip
 import io
 import json
+import os
 import re
 import sys
+import time
 from dataclasses import dataclass, field
-from typing import IO, Iterable, Iterator
+from typing import IO, Callable, Iterable, Iterator
 
 FORMATS = ("auto", "json", "logfmt", "text")
 
@@ -134,6 +137,49 @@ def parse_line(line: str, fmt: str = "auto") -> dict | None:
     return _parse_text(text)
 
 
+def follow_lines(
+    path: str,
+    poll: float = 0.5,
+    sleep: Callable[[float], None] | None = None,
+    should_stop: Callable[[], bool] | None = None,
+) -> Iterator[str]:
+    """Yield complete lines from ``path``, then keep waiting for new ones.
+
+    Works like ``tail -f`` from the start of the file. If the file shrinks
+    (truncated, or replaced by log rotation) reading restarts from the top; if
+    it disappears for a while, we wait for it to come back. A trailing line
+    without a newline is held back until it is finished. ``should_stop`` is
+    checked whenever there is nothing new to read.
+    """
+    sleep = sleep or time.sleep
+    position = 0
+    pending = ""
+    decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
+    while True:
+        try:
+            size: int | None = os.path.getsize(path)
+        except FileNotFoundError:
+            size = None
+        if size is not None and size < position:
+            position, pending = 0, ""
+            decoder.reset()
+        if size is not None and size > position:
+            with open(path, "rb") as handle:
+                handle.seek(position)
+                chunk = handle.read()
+                position = handle.tell()
+            pending += decoder.decode(chunk)
+            *complete, pending = pending.split("\n")
+            for line in complete:
+                yield line + "\n"
+            continue
+        if should_stop is not None and should_stop():
+            if pending:
+                yield pending
+            return
+        sleep(poll)
+
+
 def _open(path: str) -> IO[str]:
     if path == "-":
         return io.TextIOWrapper(sys.stdin.buffer, encoding="utf-8", errors="replace")
@@ -148,11 +194,28 @@ class Reader:
 
     paths: list[str]
     fmt: str = "auto"
+    follow: bool = False
+    poll: float = 0.5
     unparsed: int = 0
     lines: int = 0
     _first_bad: list[str] = field(default_factory=list)
 
+    def check_follow(self) -> None:
+        """Raise ``ValueError`` if ``follow`` can't work with these paths."""
+        if not self.follow:
+            return
+        if len(self.paths) != 1 or self.paths[0] == "-":
+            raise ValueError("--follow needs exactly one file (stdin already streams)")
+        if self.paths[0].endswith(".gz"):
+            raise ValueError("--follow cannot watch a .gz file")
+        if not os.path.isfile(self.paths[0]):
+            raise FileNotFoundError(f"no such file: {self.paths[0]}")
+
     def __iter__(self) -> Iterator[Record]:
+        if self.follow:
+            self.check_follow()
+            yield from self._read(follow_lines(self.paths[0], self.poll), self.paths[0])
+            return
         for path in self.paths or ["-"]:
             handle = _open(path)
             try:

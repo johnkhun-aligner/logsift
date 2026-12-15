@@ -144,6 +144,27 @@ def test_fields_table_and_json(capsys, log):
     assert status["types"] == {"number": 2, "numeric-string": 2}
 
 
+def test_follow_argument_errors(capsys, log, tmp_path):
+    code, _, err = run(capsys, "filter", "", log, log, "--follow")
+    assert code == 2 and "exactly one file" in err
+    code, _, err = run(capsys, "filter", "", log, "--follow", "-c")
+    assert code == 2 and "--count" in err
+    code, _, err = run(capsys, "filter", "", str(tmp_path / "gone.log"), "--follow")
+    assert code == 2 and "gone.log" in err
+
+
+def test_follow_prints_existing_matches_and_stops_on_ctrl_c(capsys, log, monkeypatch):
+    import logsift.parse as parse_module
+
+    def interrupt(_seconds):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(parse_module.time, "sleep", interrupt)
+    code, out, _ = run(capsys, "filter", "level=error", log, "--follow")
+    assert code == 0
+    assert len(out.splitlines()) == 2
+
+
 def test_version(capsys):
     with pytest.raises(SystemExit) as info:
         main(["--version"])

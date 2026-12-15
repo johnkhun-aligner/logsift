@@ -39,7 +39,7 @@ or from a checkout, `pip install -e ".[dev]"`.
 
 | Command | What it does |
 |---|---|
-| `logsift filter QUERY [FILE...]` | Print the lines that match. Exit code 0 if any matched, 1 if none, 2 on error, like `grep`. |
+| `logsift filter QUERY [FILE...]` | Print the lines that match. Exit code 0 if any matched, 1 if none, 2 on error, like `grep`. With `-f/--follow` it keeps watching one file for new lines, like `tail -f`, and survives truncation and log rotation. |
 | `logsift stats [FILE...]` | Group by fields and compute `count`, `sum`, `min`, `max`, `avg`, `distinct` and percentiles (`p50`, `p95`, `p99.9`, ...). |
 | `logsift timeline [FILE...]` | Count records per time bucket, with a bar chart and zero rows for quiet periods. |
 | `logsift fields [FILE...]` | Show which fields exist, how often, their types and their most common values. Start here with an unfamiliar log. |
@@ -125,7 +125,6 @@ The code is small and split by job:
 
 ## Roadmap
 
-- `--follow` to keep reading a growing file
 - Configurable named queries (`~/.config/logsift/queries.toml`)
 - Faster JSON parsing path for very large files
 - `stats --by` over a computed bucket of a numeric field (latency histograms)
