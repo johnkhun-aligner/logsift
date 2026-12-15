@@ -1,0 +1,18 @@
+{"ts":"2026-03-01T10:00:02Z","level":"info","service":"api","route":"/api/users","status":200,"latency":"42ms","user":"u-118"}
+{"ts":"2026-03-01T10:00:09Z","level":"info","service":"api","route":"/api/orders","status":200,"latency":"88ms","user":"u-204"}
+{"ts":"2026-03-01T10:00:31Z","level":"info","service":"api","route":"/api/users","status":200,"latency":"35ms","user":"u-118"}
+ts=2026-03-01T10:00:44Z level=info service=worker job=send-receipts msg="batch done" took=1.8s
+{"ts":"2026-03-01T10:01:03Z","level":"warn","service":"api","route":"/api/orders","status":429,"latency":"5ms","user":"u-377"}
+{"ts":"2026-03-01T10:01:15Z","level":"info","service":"api","route":"/api/orders","status":201,"latency":"140ms","user":"u-204"}
+{"ts":"2026-03-01T10:01:40Z","level":"error","service":"api","route":"/api/orders","status":502,"latency":"2.4s","user":"u-091","err":"upstream reset: payments"}
+2026-03-01T10:01:52Z WARN payments client retrying (attempt 2/3)
+{"ts":"2026-03-01T10:02:05Z","level":"error","service":"api","route":"/api/orders","status":504,"latency":"5.0s","user":"u-377","err":"timeout: payments"}
+{"ts":"2026-03-01T10:02:11Z","level":"info","service":"api","route":"/api/users","status":200,"latency":"51ms","user":"u-502"}
+ts=2026-03-01T10:02:30Z level=error service=worker job=send-receipts msg="smtp refused" err="421 try again later"
+{"ts":"2026-03-01T10:02:48Z","level":"error","service":"api","route":"/api/orders","status":502,"latency":"2.1s","user":"u-204","err":"upstream reset: payments"}
+{"ts":"2026-03-01T10:04:01Z","level":"info","service":"api","route":"/api/health","status":200,"latency":"1ms"}
+{"ts":"2026-03-01T10:04:20Z","level":"info","service":"api","route":"/api/orders","status":200,"latency":"95ms","user":"u-091"}
+{"ts":"2026-03-01T10:04:33Z","level":"info","service":"api","route":"/api/users","status":200,"latency":"47ms","user":"u-377"}
+ts=2026-03-01T10:04:50Z level=info service=worker job=send-receipts msg="batch done" took=2.6s
+{"ts":"2026-03-01T10:05:12Z","level":"info","service":"api","route":"/api/orders","status":200,"latency":"102ms","user":"u-502"}
+{"ts":"2026-03-01T10:05:30Z","level":"debug","service":"api","route":"/api/users","status":200,"latency":"39ms","user":"u-118","cache":"hit"}
